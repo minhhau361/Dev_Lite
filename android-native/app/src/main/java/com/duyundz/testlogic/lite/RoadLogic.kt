@@ -1,4 +1,4 @@
-package com.duyundz.testlogic
+package com.duyundz.testlogic.lite
 
 enum class Token {
     L, H;

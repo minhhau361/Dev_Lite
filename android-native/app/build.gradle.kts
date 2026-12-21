@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.duyundz.testlogic"
+    namespace = "com.duyundz.testlogic.lite"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.duyundz.testlogic"
+        applicationId = "com.duyundz.testlogic.lite"
         minSdk = 26
         targetSdk = 35
         versionCode = 2
-        versionName = "2.0"
+        versionName = "2.0-lite"
     }
 
     buildTypes {

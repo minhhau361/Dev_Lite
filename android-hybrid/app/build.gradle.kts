@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.duyundz.testlogic.hybrid"
+    namespace = "com.duyundz.testlogic.lite.hybrid"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.duyundz.testlogic.hybrid"
+        applicationId = "com.duyundz.testlogic.lite.hybrid"
         minSdk = 26
         targetSdk = 35
         versionCode = 2
-        versionName = "2.0-hybrid"
+        versionName = "2.0-lite-hybrid"
     }
 
     buildTypes {

@@ -1,4 +1,4 @@
-package com.duyundz.testlogic.hybrid
+package com.duyundz.testlogic.lite.hybrid
 
 import android.annotation.SuppressLint
 import android.app.Activity

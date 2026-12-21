@@ -1,8 +1,8 @@
 {
-  "appId": "com.duyundz.testlogic",
-  "appName": "TestLogic",
+  "appId": "com.duyundz.testlogic.lite",
+  "appName": "TestLogic Lite",
   "webDir": "dist",
   "android": {
-    "backgroundColor": "#0b0e14"
+    "backgroundColor": "#101418"
   }
 }

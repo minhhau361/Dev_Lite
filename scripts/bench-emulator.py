@@ -106,20 +106,20 @@ def main() -> None:
         benchmark_apk(
             "1. Native Kotlin (Compose)",
             args.native_apk,
-            "com.duyundz.testlogic",
-            "com.duyundz.testlogic/.MainActivity",
+            "com.duyundz.testlogic.lite",
+            "com.duyundz.testlogic.lite/.MainActivity",
         ),
         benchmark_apk(
             "2. Kotlin + WebView (Hybrid)",
             args.hybrid_apk,
-            "com.duyundz.testlogic.hybrid",
-            "com.duyundz.testlogic.hybrid/.MainActivity",
+            "com.duyundz.testlogic.lite.hybrid",
+            "com.duyundz.testlogic.lite.hybrid/.MainActivity",
         ),
         benchmark_apk(
             "3. Pure WebView (React Bundle)",
             args.webview_apk,
-            "com.duyundz.testlogic.webview",
-            "com.duyundz.testlogic.webview/.MainActivity",
+            "com.duyundz.testlogic.lite.webview",
+            "com.duyundz.testlogic.lite.webview/.MainActivity",
         ),
     ]
 

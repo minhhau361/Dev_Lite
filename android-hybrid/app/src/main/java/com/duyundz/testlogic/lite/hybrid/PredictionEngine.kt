@@ -1,4 +1,4 @@
-package com.duyundz.testlogic
+package com.duyundz.testlogic.lite.hybrid
 
 import kotlin.random.Random
 

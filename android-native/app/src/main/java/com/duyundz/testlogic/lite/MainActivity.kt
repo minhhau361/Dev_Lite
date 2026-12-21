@@ -1,4 +1,4 @@
-package com.duyundz.testlogic
+package com.duyundz.testlogic.lite
 
 import android.content.Context
 import android.os.Bundle

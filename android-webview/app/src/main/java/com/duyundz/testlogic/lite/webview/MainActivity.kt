@@ -1,4 +1,4 @@
-package com.duyundz.testlogic.webview
+package com.duyundz.testlogic.lite.webview
 
 import android.annotation.SuppressLint
 import android.app.Activity

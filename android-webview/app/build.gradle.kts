@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.duyundz.testlogic.webview"
+    namespace = "com.duyundz.testlogic.lite.webview"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.duyundz.testlogic.webview"
+        applicationId = "com.duyundz.testlogic.lite.webview"
         minSdk = 26
         targetSdk = 35
         versionCode = 2
-        versionName = "2.0-webview"
+        versionName = "2.0-lite-webview"
     }
 
     buildTypes {
