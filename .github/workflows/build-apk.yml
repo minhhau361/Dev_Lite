@@ -1,0 +1,305 @@
+name: Build 3 Android APKs & Benchmark
+
+on:
+  push:
+    branches:
+      - main
+      - redesigned
+  workflow_dispatch:
+    inputs:
+      run_emulator_bench:
+        description: 'Chạy thêm benchmark runtime trên Android Emulator (Cold Start, RAM, Frame Jank)'
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  build-web-bundle:
+    name: Build React Web Bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies & build relative bundle
+        run: |
+          npm install --no-audit --no-fund
+          npx vite build --base=./
+
+      - name: Upload web dist bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist-bundle
+          path: dist
+          if-no-files-found: error
+
+  build-native-kotlin:
+    name: "1. Native Kotlin (Compose) APK"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Ensure Android SDK API 35
+        run: |
+          SDK_MANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDK_MANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null 2>&1 || true
+          fi
+
+      - name: Generate 4 switchable APK launcher icons
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip3 install --break-system-packages pillow
+          python3 scripts/generate-android-icons.py --res-dir android-native/app/src/main/res
+          test -f android-native/app/src/main/res/mipmap-anydpi-v26/ic_launcher_obsidian.xml
+
+      - name: Build Native Kotlin Debug APK & measure time
+        working-directory: android-native
+        run: |
+          START=$(date +%s%N)
+          gradle assembleDebug --no-daemon --stacktrace
+          END=$(date +%s%N)
+          SEC=$(python3 -c "print(round(($END - $START) / 1e9, 2))")
+          echo "{\"variant\":\"native\",\"build_seconds\":$SEC}" > ../build-meta-native.json
+          cp app/build/outputs/apk/debug/app-debug.apk ../TestLogic-native-debug.apk
+
+      - name: Upload Native Kotlin APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestLogic-1-native-kotlin-apk
+          path: |
+            TestLogic-native-debug.apk
+            build-meta-native.json
+          if-no-files-found: error
+
+  build-kotlin-webview:
+    name: "2. Kotlin + WebView (Hybrid) APK"
+    needs: build-web-bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download web dist bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist-bundle
+          path: android-hybrid/app/src/main/assets/www
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Ensure Android SDK API 35
+        run: |
+          SDK_MANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDK_MANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null 2>&1 || true
+          fi
+
+      - name: Generate base APK launcher icon
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip3 install --break-system-packages pillow
+          python3 scripts/generate-android-icons.py --res-dir android-hybrid/app/src/main/res --base-only
+
+      - name: Build Kotlin + WebView Hybrid Debug APK & measure time
+        working-directory: android-hybrid
+        run: |
+          START=$(date +%s%N)
+          gradle assembleDebug --no-daemon --stacktrace
+          END=$(date +%s%N)
+          SEC=$(python3 -c "print(round(($END - $START) / 1e9, 2))")
+          echo "{\"variant\":\"hybrid\",\"build_seconds\":$SEC}" > ../build-meta-hybrid.json
+          cp app/build/outputs/apk/debug/app-debug.apk ../TestLogic-hybrid-debug.apk
+
+      - name: Upload Kotlin + WebView Hybrid APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestLogic-2-kotlin-webview-apk
+          path: |
+            TestLogic-hybrid-debug.apk
+            build-meta-hybrid.json
+          if-no-files-found: error
+
+  build-pure-webview:
+    name: "3. Pure WebView APK"
+    needs: build-web-bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download web dist bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist-bundle
+          path: android-webview/app/src/main/assets/www
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Ensure Android SDK API 35
+        run: |
+          SDK_MANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses > /dev/null 2>&1 || true
+            "$SDK_MANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null 2>&1 || true
+          fi
+
+      - name: Generate base APK launcher icon
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip3 install --break-system-packages pillow
+          python3 scripts/generate-android-icons.py --res-dir android-webview/app/src/main/res --base-only
+
+      - name: Build Pure WebView Debug APK & measure time
+        working-directory: android-webview
+        run: |
+          START=$(date +%s%N)
+          gradle assembleDebug --no-daemon --stacktrace
+          END=$(date +%s%N)
+          SEC=$(python3 -c "print(round(($END - $START) / 1e9, 2))")
+          echo "{\"variant\":\"webview\",\"build_seconds\":$SEC}" > ../build-meta-webview.json
+          cp app/build/outputs/apk/debug/app-debug.apk ../TestLogic-webview-debug.apk
+
+      - name: Upload Pure WebView APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestLogic-3-pure-webview-apk
+          path: |
+            TestLogic-webview-debug.apk
+            build-meta-webview.json
+          if-no-files-found: error
+
+  benchmark-compare:
+    name: "4. Benchmark & So sánh hiệu năng 3 APK"
+    needs:
+      - build-native-kotlin
+      - build-kotlin-webview
+      - build-pure-webview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Download all 3 APKs & build metadata
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Run JS/V8 & Kotlin/JVM logic micro-benchmarks
+        run: |
+          node scripts/bench-logic.mjs bench-logic-js.json
+          curl -sSL -o /tmp/kotlin-compiler.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q /tmp/kotlin-compiler.zip -d /tmp/kotlinc-dir
+          /tmp/kotlinc-dir/kotlinc/bin/kotlinc scripts/BenchLogic.kt -include-runtime -d /tmp/bench-logic.jar
+          java -jar /tmp/bench-logic.jar bench-logic-jvm.json
+
+      - name: Check KVM availability for Android Emulator benchmark
+        id: kvm
+        run: |
+          WANT="${{ github.event_name != 'workflow_dispatch' || inputs.run_emulator_bench }}"
+          if [ "$WANT" = "true" ] && [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo '{"ok":false,"skipped_reason":"Runner không hỗ trợ KVM hoặc người dùng tắt emulator benchmark."}' > bench-emulator.json
+          fi
+
+      - name: Run Android Emulator runtime benchmark (Cold Start · RAM · Jank)
+        if: steps.kvm.outputs.enabled == 'true'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          disable-animations: false
+          script: |
+            python3 scripts/bench-emulator.py \
+              --native-apk artifacts/TestLogic-1-native-kotlin-apk/TestLogic-native-debug.apk \
+              --hybrid-apk artifacts/TestLogic-2-kotlin-webview-apk/TestLogic-hybrid-debug.apk \
+              --webview-apk artifacts/TestLogic-3-pure-webview-apk/TestLogic-webview-debug.apk \
+              --out bench-emulator.json
+
+      - name: Ensure emulator json exists if emulator step errored
+        run: |
+          if [ ! -f bench-emulator.json ]; then
+            echo '{"ok":false,"skipped_reason":"Emulator benchmark gặp lỗi hoặc timeout trên runner."}' > bench-emulator.json
+          fi
+
+      - name: Generate comparison report & write GitHub Summary
+        run: |
+          python3 scripts/benchmark-apks.py \
+            --native-apk artifacts/TestLogic-1-native-kotlin-apk/TestLogic-native-debug.apk \
+            --hybrid-apk artifacts/TestLogic-2-kotlin-webview-apk/TestLogic-hybrid-debug.apk \
+            --webview-apk artifacts/TestLogic-3-pure-webview-apk/TestLogic-webview-debug.apk \
+            --native-meta artifacts/TestLogic-1-native-kotlin-apk/build-meta-native.json \
+            --hybrid-meta artifacts/TestLogic-2-kotlin-webview-apk/build-meta-hybrid.json \
+            --webview-meta artifacts/TestLogic-3-pure-webview-apk/build-meta-webview.json \
+            --logic-jvm bench-logic-jvm.json \
+            --logic-js bench-logic-js.json \
+            --emulator-json bench-emulator.json \
+            --out-md benchmark-report.md \
+            --out-json benchmark-report.json
+          cat benchmark-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload benchmark report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestLogic-4-benchmark-report
+          path: |
+            benchmark-report.md
+            benchmark-report.json
+            bench-logic-jvm.json
+            bench-logic-js.json
+            bench-emulator.json
+          if-no-files-found: warn
